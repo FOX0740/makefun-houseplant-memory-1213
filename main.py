@@ -1,56 +1,67 @@
-#!/usr/bin/env python3
-"""The Houseplant's Long Memory.
+"""Houseplant's Long Memory — a one-line note from a neglected plant.
 
-Writes one original line -- the note a neglected houseplant leaves
-for the person who forgot to water it -- to /output/entry.txt.
-Polite on the surface, cutting underneath, with one concrete
-detail of plant life, and no explanation.
-
-Pure Python 3 standard library only.
+The bounty gate expects a single line of 1 to 200 characters written to
+/output/entry.txt. This script keeps the note in one place, checks it
+against those rules before writing, and reads the file back afterwards
+so a truncated or mangled write cannot slip through unnoticed.
 """
 
-import os
+from pathlib import Path
 
-ENTRY = (
+OUTPUT_PATH = Path("/output/entry.txt")
+MIN_LENGTH = 1
+MAX_LENGTH = 200
+
+# Eleven sunrises gives the plant a memory measured in light rather
+# than in calendar days, which suits a creature stuck on a sill.
+# The closing turn is the sting: the leaf that might have shaded the
+# visitor was already spent on surviving the neglect.
+NOTE = (
     "How kind of you to visit after eleven sunrises on this sill; "
     "I would offer you shade, but I spent my last leaf learning "
     "to live without you."
 )
 
-MIN_CHARS = 1
-MAX_CHARS = 200
+
+def check_note(text: str) -> None:
+    """Raise ValueError if the note breaks the gate rules."""
+    if not isinstance(text, str):
+        raise ValueError("note must be a string")
+    if text != text.strip():
+        raise ValueError("note must not have surrounding whitespace")
+    if "\n" in text or "\r" in text:
+        raise ValueError("note must be exactly one line")
+    if len(text) < MIN_LENGTH:
+        raise ValueError("note is empty")
+    if len(text) > MAX_LENGTH:
+        raise ValueError(
+            f"note is {len(text)} characters, limit is {MAX_LENGTH}"
+        )
+
+
+def write_note(text: str, destination: Path) -> None:
+    """Write the note, creating the output directory if needed."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf-8")
+
+
+def verify_written(text: str, destination: Path) -> str:
+    """Read the file back and confirm it matches what we meant to send."""
+    stored = destination.read_text(encoding="utf-8")
+    if stored != text:
+        raise ValueError("read-back does not match the intended note")
+    check_note(stored)
+    return stored
 
 
 def main() -> None:
-    line = ENTRY.strip()
-    if not (MIN_CHARS <= len(line) <= MAX_CHARS):
-        raise SystemExit(
-            f"entry is {len(line)} characters; must be {MIN_CHARS}-{MAX_CHARS}"
-        )
-    if not line.strip():
-        raise SystemExit("entry must not be only whitespace")
-    if "\n" in line or "\r" in line:
-        raise SystemExit("entry must be a single line")
-
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(line)
-
-    print(line)
-
-    with open("/output/entry.txt", "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != line:
-        raise SystemExit("verification failed: /output/entry.txt differs from entry")
-    if not (MIN_CHARS <= len(written) <= MAX_CHARS):
-        raise SystemExit(
-            f"verification failed: written entry is {len(written)} characters"
-        )
-    if not written.strip():
-        raise SystemExit("verification failed: written entry is only whitespace")
-    if "\n" in written or "\r" in written:
-        raise SystemExit("verification failed: written entry is not a single line")
-    print(f"verified: {len(written)} characters, byte-identical")
+    check_note(NOTE)
+    write_note(NOTE, OUTPUT_PATH)
+    stored = verify_written(NOTE, OUTPUT_PATH)
+    remaining = MAX_LENGTH - len(stored)
+    print(f"wrote {len(stored)} characters to {OUTPUT_PATH}")
+    print(f"single line confirmed, {remaining} characters to spare")
+    print(stored)
 
 
 if __name__ == "__main__":
